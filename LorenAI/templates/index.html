@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <title>LorenAI Chat</title>
+  <style>
+    /* 🌌 Allgemeines Styling */
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: radial-gradient(circle at top, #0f2027, #203a43, #2c5364);
+      color: #fff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    /* 🌀 Ladebildschirm */
+    #splash {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: #0d0d0d;
+      color: #00aaff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      font-size: 20px;
+      letter-spacing: 1px;
+      z-index: 100;
+      transition: opacity 1s ease;
+    }
+
+    .loader {
+      border: 4px solid rgba(255, 255, 255, 0.1);
+      border-top: 4px solid #00aaff;
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      margin-top: 15px;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* 💬 Chatbox */
+    #chatbox {
+      background: rgba(25, 25, 25, 0.95);
+      width: 440px;
+      height: 560px;
+      border-radius: 20px;
+      padding: 15px;
+      display: none;
+      flex-direction: column;
+      box-shadow: 0 0 25px rgba(0, 150, 255, 0.3);
+      border: 1px solid rgba(0, 150, 255, 0.1);
+      position: relative;
+    }
+
+    /* 🤖 LorenAI Logo */
+    #logo {
+      position: absolute;
+      top: 10px;
+      right: 15px;
+      font-size: 18px;
+      font-weight: bold;
+      color: #00aaff;
+      text-shadow: 0 0 8px #00aaff;
+      letter-spacing: 1px;
+    }
+
+    /* 📜 Nachrichten */
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      margin-top: 40px;
+      margin-bottom: 10px;
+      scrollbar-width: thin;
+      scrollbar-color: #0078ff transparent;
+    }
+
+    .msg {
+      padding: 10px 12px;
+      border-radius: 12px;
+      margin: 6px 0;
+      max-width: 85%;
+      line-height: 1.4em;
+      animation: fadeIn 0.2s ease-in-out;
+    }
+
+    .user { background: #0078ff; align-self: flex-end; border-top-right-radius: 2px; }
+    .bot { background: #2a2a2a; align-self: flex-start; border-top-left-radius: 2px; }
+
+    /* ✍️ Eingabefeld */
+    #input {
+      display: flex;
+      gap: 8px;
+    }
+
+    #message {
+      flex: 1;
+      padding: 10px;
+      border-radius: 10px;
+      border: none;
+      background: #1a1a1a;
+      color: white;
+      outline: none;
+    }
+
+    button {
+      background: #0078ff;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background: #0094ff;
+      transform: scale(1.05);
+    }
+
+    /* 💭 LorenAI denkt */
+    #typing {
+      font-style: italic;
+      color: #888;
+      margin: 5px 0;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 🌐 Ladebildschirm -->
+  <div id="splash">
+    <div>🌐 LorenAI wird geladen...</div>
+    <div class="loader"></div>
+  </div>
+
+  <!-- 💬 Chatfenster -->
+  <div id="chatbox">
+    <div id="logo">LorenAI 🤖</div>
+    <div id="messages"></div>
+    <div id="typing"></div>
+    <div id="input">
+      <input type="text" id="message" placeholder="Schreibe etwas..." onkeydown="if(event.key==='Enter')send()" />
+      <button onclick="send()">Senden</button>
+    </div>
+  </div>
+
+  <script>
+    // 🌐 Splashscreen verschwindet nach kurzer Zeit
+    window.onload = () => {
+      setTimeout(() => {
+        document.getElementById("splash").style.opacity = "0";
+        setTimeout(() => {
+          document.getElementById("splash").style.display = "none";
+          document.getElementById("chatbox").style.display = "flex";
+        }, 1000);
+      }, 2500);
+    };
+
+    // 💬 Chat-Logik
+    async function send() {
+      const message = document.getElementById("message").value.trim();
+      if (!message) return;
+
+      addMessage("user", message);
+      document.getElementById("message").value = "";
+
+      showThinking();
+
+      const response = await fetch("/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message })
+      });
+
+      const data = await response.json();
+      hideThinking();
+      addMessageAnimated("bot", data.reply);
+    }
+
+    function addMessage(sender, text) {
+      const msgDiv = document.createElement("div");
+      msgDiv.className = `msg ${sender}`;
+      msgDiv.textContent = text;
+      document.getElementById("messages").appendChild(msgDiv);
+      msgDiv.scrollIntoView({ behavior: "smooth" });
+    }
+
+    // ✨ Animation beim Antworten
+    function addMessageAnimated(sender, text) {
+      const msgDiv = document.createElement("div");
+      msgDiv.className = `msg ${sender}`;
+      document.getElementById("messages").appendChild(msgDiv);
+
+      let i = 0;
+      const interval = setInterval(() => {
+        msgDiv.textContent = text.slice(0, i++);
+        msgDiv.scrollIntoView({ behavior: "smooth" });
+        if (i > text.length) clearInterval(interval);
+      }, 10);
+    }
+
+    // 💭 LorenAI denkt...
+    let dotInterval;
+    function showThinking() {
+      const typing = document.getElementById("typing");
+      let dots = 0;
+      typing.textContent = "LorenAI denkt";
+      dotInterval = setInterval(() => {
+        dots = (dots + 1) % 4;
+        typing.textContent = "LorenAI denkt" + ".".repeat(dots);
+      }, 400);
+    }
+
+    function hideThinking() {
+      clearInterval(dotInterval);
+      document.getElementById("typing").textContent = "";
+    }
+  </script>
+</body>
+</html>
