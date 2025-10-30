@@ -1,0 +1,4 @@
+Flask==3.0.3
+openai==1.40.3
+requests==2.32.3
+ollama==0.1.8
